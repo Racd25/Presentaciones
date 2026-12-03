@@ -1,0 +1,1 @@
+UPDATE usuarios SET password_hash = crypt('Dev1234!', gen_salt('bf', 10));
