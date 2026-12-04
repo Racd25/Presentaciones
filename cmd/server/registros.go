@@ -84,7 +84,7 @@ func (s *Server) doCreate(w http.ResponseWriter, r *http.Request) {
 	expID := r.PostFormValue("expediente_id")
 	sala := r.PostFormValue("sala")
 	obs := r.PostFormValue("observaciones")
-	fecha, err := time.Parse("2006-01-02T15:04", r.PostFormValue("fecha"))
+	fecha, err := time.ParseInLocation("2006-01-02T15:04", r.PostFormValue("fecha"), time.Local)
 	if err != nil || expID == "" {
 		http.Error(w, "datos inválidos", 400)
 		return
