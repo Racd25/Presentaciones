@@ -48,7 +48,7 @@ func (s *Server) viewRegistros(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	s.tmpl.ExecuteTemplate(w, "registros.html", rows)
+	s.tmpl["registros"].ExecuteTemplate(w, "layout", rows)
 }
 
 func (s *Server) viewNueva(w http.ResponseWriter, r *http.Request) {
@@ -76,7 +76,7 @@ func (s *Server) viewNueva(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	s.tmpl.ExecuteTemplate(w, "nueva.html", ops)
+	s.tmpl["nueva"].ExecuteTemplate(w, "layout", ops)
 }
 
 func (s *Server) doCreate(w http.ResponseWriter, r *http.Request) {

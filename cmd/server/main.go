@@ -19,7 +19,7 @@ type ctxKey struct{}
 
 type Server struct {
 	db     *sql.DB
-	tmpl   *template.Template
+	tmpl   map[string]*template.Template
 	secret string
 	audit  *audit.Logger
 }
@@ -70,9 +70,7 @@ func (s *Server) viewLogin(w http.ResponseWriter, r *http.Request) {
 		rows.Scan(&c.Codigo, &c.Nombre)
 		cs = append(cs, c)
 	}
-	s.tmpl.ExecuteTemplate(w, "login.html", map[string]any{
-		"Circuitos": cs, "Error": r.URL.Query().Get("error") != "",
-	})
+	s.tmpl["login"].ExecuteTemplate(w, "layout", map[string]any{"Circuitos": cs, "Error": r.URL.Query().Get("error") != ""})
 }
 
 func (s *Server) doLogin(w http.ResponseWriter, r *http.Request) {
@@ -123,38 +121,62 @@ func (s *Server) viewMenu(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	s.tmpl.ExecuteTemplate(w, "menu.html", map[string]any{"Imputados": count})
+	s.tmpl["menu"].ExecuteTemplate(w, "layout", map[string]any{"Imputados": count})
 }
 
 func main() {
-
 	db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
 
-	audit, err := audit.New(context.Background(), os.Getenv("MONGO_URL"))
+	aud, err := audit.New(context.Background(), os.Getenv("MONGO_URL"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	s := &Server{db: db, secret: os.Getenv("SESSION_SECRET"), audit: audit,
-		tmpl: template.Must(template.ParseGlob("templates/*.html"))}
+
+	pages := []string{"login", "menu", "registros", "nueva"}
+	tmpl := make(map[string]*template.Template, len(pages))
+	for _, p := range pages {
+		tmpl[p] = template.Must(template.ParseFiles(
+			"templates/layout.html",
+			"templates/"+p+".html",
+		))
+	}
+
+	s := &Server{
+		db:     db,
+		tmpl:   tmpl,
+		secret: os.Getenv("SESSION_SECRET"),
+		audit:  aud,
+	}
 
 	mux := http.NewServeMux()
+
+	// estáticos + service worker en la raíz (scope "/")
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "static/sw.js")
+	})
+
+	// públicas
 	mux.HandleFunc("GET /login", s.viewLogin)
 	mux.HandleFunc("POST /login", s.doLogin)
 	mux.HandleFunc("POST /logout", s.doLogout)
+
+	// protegidas
+	mux.Handle("GET /menu", s.requireAuth(http.HandlerFunc(s.viewMenu)))
 	mux.Handle("GET /registros", s.requireAuth(http.HandlerFunc(s.viewRegistros)))
 	mux.Handle("GET /registros/nueva", s.requireAuth(http.HandlerFunc(s.viewNueva)))
 	mux.Handle("POST /registros", s.requireAuth(http.HandlerFunc(s.doCreate)))
 	mux.Handle("POST /registros/{id}/eliminar", s.requireAuth(http.HandlerFunc(s.doDelete)))
-	mux.Handle("GET /menu", s.requireAuth(http.HandlerFunc(s.viewMenu)))
+
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		if err := db.PingContext(ctx); err != nil {
-			http.Error(w, "db down", 503)
+			http.Error(w, "db down", http.StatusServiceUnavailable)
 			return
 		}
 		w.Write([]byte("ok"))
@@ -162,6 +184,7 @@ func main() {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/menu", http.StatusSeeOther)
 	})
+
 	log.Println("escuchando en :8080")
 	log.Fatal(http.ListenAndServe(":8080", mux))
 }
