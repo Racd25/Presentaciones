@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/Racd25/Presentaciones/internal/audit"
 	"github.com/Racd25/Presentaciones/internal/auth"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
@@ -20,6 +21,7 @@ type Server struct {
 	db     *sql.DB
 	tmpl   *template.Template
 	secret string
+	audit  *audit.Logger
 }
 
 // withTenant: toda consulta de negocio vive dentro de una transacción con tenant seteado
@@ -125,18 +127,28 @@ func (s *Server) viewMenu(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+
 	db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	s := &Server{db: db, secret: os.Getenv("SESSION_SECRET"),
+
+	audit, err := audit.New(context.Background(), os.Getenv("MONGO_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	s := &Server{db: db, secret: os.Getenv("SESSION_SECRET"), audit: audit,
 		tmpl: template.Must(template.ParseGlob("templates/*.html"))}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login", s.viewLogin)
 	mux.HandleFunc("POST /login", s.doLogin)
 	mux.HandleFunc("POST /logout", s.doLogout)
+	mux.Handle("GET /registros", s.requireAuth(http.HandlerFunc(s.viewRegistros)))
+	mux.Handle("GET /registros/nueva", s.requireAuth(http.HandlerFunc(s.viewNueva)))
+	mux.Handle("POST /registros", s.requireAuth(http.HandlerFunc(s.doCreate)))
+	mux.Handle("POST /registros/{id}/eliminar", s.requireAuth(http.HandlerFunc(s.doDelete)))
 	mux.Handle("GET /menu", s.requireAuth(http.HandlerFunc(s.viewMenu)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

@@ -1,0 +1,11 @@
+<h1>Nueva Presentación</h1>
+<form method="post" action="/registros">
+  <select name="expediente_id" required>
+    {{range .}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+  </select>
+  <input type="datetime-local" name="fecha" required>
+  <input name="sala" placeholder="Sala">
+  <textarea name="observaciones" placeholder="Observaciones"></textarea>
+  <button>Guardar</button>
+</form>
+<a href="/registros">Cancelar</a>

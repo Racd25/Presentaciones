@@ -1,0 +1,14 @@
+<h1>Presentaciones</h1>
+<a href="/registros/nueva">Registrar Nueva</a> | <a href="/menu">Volver</a>
+<table border="1">
+<tr><th>Causa</th><th>Imputado</th><th>Documento</th><th>Fecha</th><th>Sala</th><th>Estatus</th><th></th></tr>
+{{range .}}
+<tr>
+  <td>{{.Causa}}</td><td>{{.Imputado}}</td><td>{{.Documento}}</td>
+  <td>{{.Fecha.Format "02-01-2006 15:04"}}</td><td>{{.Sala}}</td><td>{{.Estatus}}</td>
+  <td><form method="post" action="/registros/{{.ID}}/eliminar"><button>Eliminar</button></form></td>
+</tr>
+{{else}}
+<tr><td colspan="7">Sin presentaciones</td></tr>
+{{end}}
+</table>
