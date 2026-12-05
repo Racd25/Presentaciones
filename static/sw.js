@@ -1,6 +1,5 @@
-const CACHE = 'presentaciones-v1';
-const SHELL = ['/menu', '/registros', '/static/app.css', '/static/app.js', '/static/manifest.webmanifest'];
-
+const CACHE = 'presentaciones-v2';   // bump para invalidar shell viejo
+const SHELL = ['/menu', '/registros', '/registros/nueva', '/static/app.css', '/static/app.js', '/static/manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

@@ -84,6 +84,11 @@ func (s *Server) doCreate(w http.ResponseWriter, r *http.Request) {
 	expID := r.PostFormValue("expediente_id")
 	sala := r.PostFormValue("sala")
 	obs := r.PostFormValue("observaciones")
+	clientID := r.PostFormValue("client_id")
+	if clientID != "" && len(clientID) != 36 {
+		http.Error(w, "client_id inválido", 400)
+		return
+	}
 	fecha, err := time.ParseInLocation("2006-01-02T15:04", r.PostFormValue("fecha"), time.Local)
 	if err != nil || expID == "" {
 		http.Error(w, "datos inválidos", 400)
@@ -97,6 +102,20 @@ func (s *Server) doCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		if rol != "recepcion" && rol != "admin" && rol != "juez" {
 			return errForbidden
+		}
+		if clientID != "" {
+			err := tx.QueryRowContext(r.Context(), `
+				INSERT INTO presentaciones (circuit_id, expediente_id, fecha_presentacion, sala, observaciones, creado_por, client_id)
+				VALUES ($1,$2,$3,$4,$5,$6,$7)
+				ON CONFLICT (client_id) DO NOTHING
+				RETURNING id`,
+				id.CircuitID, expID, fecha, sala, obs, id.UserID, clientID).Scan(&newID)
+			if errors.Is(err, sql.ErrNoRows) {
+				// Ya existía: es un reintento, no un duplicado
+				return tx.QueryRowContext(r.Context(),
+					`SELECT id FROM presentaciones WHERE client_id=$1`, clientID).Scan(&newID)
+			}
+			return err
 		}
 		return tx.QueryRowContext(r.Context(), `
 			INSERT INTO presentaciones (circuit_id, expediente_id, fecha_presentacion, sala, observaciones, creado_por)
@@ -114,7 +133,7 @@ func (s *Server) doCreate(w http.ResponseWriter, r *http.Request) {
 	s.audit.Log(r.Context(), audit.Entry{
 		UserID: id.UserID, CircuitID: id.CircuitID, Action: "create_presentacion",
 		Entity: "presentaciones", EntityID: newID, IP: r.RemoteAddr,
-		Detail: map[string]any{"expediente_id": expID, "fecha": fecha},
+		Detail: map[string]any{"expediente_id": expID, "fecha": fecha, "client_id": clientID},
 	})
 	http.Redirect(w, r, "/registros", http.StatusSeeOther)
 }

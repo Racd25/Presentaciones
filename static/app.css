@@ -13,3 +13,5 @@ button{background:linear-gradient(135deg,var(--azul),var(--azul2));color:var(--t
 button:hover{filter:brightness(1.15)}
 a{color:#9ecbff}
 #net-banner{position:sticky;top:0;padding:.6rem 1rem;text-align:center;font-weight:600;background:#8a2b2b;color:#fff}
+#pendientes-badge{position:sticky;top:2.2rem;padding:.4rem 1rem;text-align:center;background:#8a6d2b;color:#fff;font-weight:600}
+#pendientes-lista{background:#00000033;padding:.6rem 1.2rem;border-radius:8px}
